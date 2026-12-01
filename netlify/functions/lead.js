@@ -1,11 +1,43 @@
+
 exports.handler = async function (event) {
+  const allowedOrigins = [
+    "https://commonly-changeable-shark.tilda.ws",
+    "https://luxauto10.ru",
+    "https://www.luxauto10.ru"
+  ];
+
+  const origin = event.headers?.origin || "";
+  const corsHeaders = {};
+
+  if (allowedOrigins.includes(origin)) {
+    corsHeaders["Access-Control-Allow-Origin"] = origin;
+    corsHeaders["Vary"] = "Origin";
+  }
+
   const headers = {
     "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "no-store"
+    "Cache-Control": "no-store",
+    ...corsHeaders
   };
+
+  if (event.httpMethod === "OPTIONS") {
+    return {
+      statusCode: 204,
+      headers: {
+        ...headers,
+        "Access-Control-Allow-Methods": "POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type"
+      },
+      body: ""
+    };
+  }
 
   if (event.httpMethod !== "POST") {
     return { statusCode: 405, headers, body: JSON.stringify({ error: "Method not allowed" }) };
+  }
+
+  if (!allowedOrigins.includes(origin)) {
+    return { statusCode: 403, headers, body: JSON.stringify({ error: "Forbidden" }) };
   }
 
   const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -26,7 +58,6 @@ exports.handler = async function (event) {
     return { statusCode: 400, headers, body: JSON.stringify({ error: "Некорректные данные формы." }) };
   }
 
-  // Простая ловушка для автоматического спама.
   if (String(data.website || "").trim()) {
     return { statusCode: 200, headers, body: JSON.stringify({ ok: true }) };
   }
